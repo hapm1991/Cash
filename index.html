@@ -70,7 +70,7 @@ const money=(n,m)=>(m=='USD'?'US$ ':'C$ ')+(+n).toLocaleString('en-US',{minimumF
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hoy=()=>{const t=new Date();return K(t.getFullYear(),t.getMonth(),t.getDate())};
-const S={tab:'tend',ing:[],cli:[],mov:[],sel:null,g:null,tc:36.5,cats:[],uid:null,sig:null,al:true,mt:{},f:null,ce:null,m:null,cl:null,e:null};
+const S={tab:'tend',ing:[],cli:[],mov:[],sel:null,g:null,tc:36.5,cats:[],uid:null,sig:null,al:true,mt:{},mcat:'',f:null,ce:null,m:null,cl:null,e:null};
 const dlt=(a,b)=>{if(!b)return'';const v=(a/b-1)*100;return`<span class="${v>=0?'up':'dn'}">${v>=0?'▲':'▼'} ${Math.abs(v).toFixed(1)}%</span>`};
 const dw=(n,t,ty)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:ty||'text/csv'}));a.download=n;a.click()};
 
@@ -141,12 +141,16 @@ function tend(){
  if(S.g==null)S.g=+ag.toFixed(1);
  const next=proj*(1+S.g/100),sh=i=>full.length?full.reduce((s,Y)=>s+sum(K(Y,i,1),K(Y,i,dim(Y,i)))/tot(Y),0)/full.length:0;
  const yp=ytd(y-1),ok=!yp||Y0>=yp;
- const base=sum(K(y-1,m,1),K(y-1,m,dim(y-1,m))),mk=y+'-'+p2(m+1),meta=S.mt[mk]??Math.round(base*(1+S.g/100)),fal=Math.max(0,meta-cur),rest=dim(y,m)-d,rit=cur/d*dim(y,m);
- const mc=meta>0?`<div class=card><h2>Meta de ${MES[m]}</h2><div class=rw style="justify-content:space-between"><span class=big style="font-size:22px">${fmt(cur)}</span><span class=m>de ${fmt(meta)} · ${(cur/meta*100).toFixed(0)}%</span></div>
- <div style="height:10px;border-radius:6px;background:var(--l);overflow:hidden;margin:8px 0"><div style="width:${Math.min(100,cur/meta*100)}%;height:100%;background:${rit>=meta?'var(--g)':'var(--a)'}"></div></div>
- <div class=m>${fal?`Te faltan <b>${fmt(fal)}</b>${rest>0?` · <b>${fmt(fal/rest)}</b> por día los ${rest} días que quedan (tu promedio: ${fmt(cur/d)})`:''}`:'¡Meta cumplida! 🎉'}</div>
- <div class="m ${rit>=meta?'up':'dn'}">A este ritmo cierras en ${fmt(rit)}</div>
- <div class=m style="margin-top:8px">Meta editable (por defecto ${MES[m]} ${y-1} ${S.g>=0?'+':''}${S.g}%)</div><input type=number inputmode=decimal value="${meta}" onchange="setMeta(this.value,'${mk}')"></div>`:'';
+ const PM=S.mt._ref=='pm',mk=y+'-'+p2(m+1),sc=cats().some(c=>c.n==S.mcat)?S.mcat:'',sumC=(a,b,c)=>S.ing.reduce((s,r)=>r.fecha>=a&&r.fecha<=b&&(!c||r.categoria==c)?s+ +r.monto:s,0);
+ const ms=c=>{const cu=sumC(K(y,m,1),K(y,m,d),c),ba=PM?sumC(K(py,pm,1),K(py,pm,dim(py,pm)),c):sumC(K(y-1,m,1),K(y-1,m,dim(y-1,m)),c),k2=c?mk+'|'+c:mk,me=S.mt[k2]??Math.round(PM?ba:ba*(1+S.g/100));return{cu,me,k2,rit:cu/d*dim(y,m)}};
+ const mC=(Y,c)=>S.al&&Y!=y?(s=>sumC(ks(s),ks(addD(s,d-1)),c))(al(Y,m,1,refM)):sumC(K(Y,m,1),K(Y,m,Math.min(d,dim(Y,m))),c);
+ const st=ms(sc),fal=Math.max(0,st.me-st.cu),rest=dim(y,m)-d,ly=PM?(S.al?(s=>sumC(ks(s),ks(addD(s,d-1)),sc))(al(py,pm,1,refM)):sumC(K(py,pm,1),K(py,pm,Math.min(d,dim(py,pm))),sc)):mC(y-1,sc),dot=c=>{const s=ms(c.n);return s.me>0?(s.rit>=s.me?'#3ecf8e':'#ff6a5e'):'#5b6475'};
+ const chips=`<div class=cp style="flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px"><a class="chip ${sc?'':'on'}" style="flex:none;white-space:nowrap" onclick="S.mcat='';render()">Todo el mes</a>${catsByUse().map(c=>`<a class="chip ${sc==c.n?'on':''}" style="flex:none;white-space:nowrap" data-c="${esc(c.n)}" onclick="S.mcat=this.dataset.c;render()"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${dot(c)}"></i> ${c.i} ${esc(c.n)}</a>`).join('')}</div>`;
+ const mc=`<div class=card><div class=rw style="justify-content:space-between;gap:8px"><h2 style="margin:0">Meta de ${MES[m]}${sc?' · '+esc(sc):''}</h2><a class=chip style="flex:none" onclick="togRef()">⇄ vs ${PM?'mes pasado':'mismo mes '+(y-1)}</a></div>${chips}${st.me>0?`<div class=rw style="justify-content:space-between"><span class=big style="font-size:22px">${fmt(st.cu)}</span><span class=m>de ${fmt(st.me)} · ${(st.cu/st.me*100).toFixed(0)}%</span></div>
+ <div style="height:10px;border-radius:6px;background:var(--l);overflow:hidden;margin:8px 0"><div style="width:${Math.min(100,st.cu/st.me*100)}%;height:100%;background:${st.rit>=st.me?'var(--g)':'var(--a)'}"></div></div>
+ <div class=m>${fal?`Te faltan <b>${fmt(fal)}</b>${rest>0?` · <b>${fmt(fal/rest)}</b> por día los ${rest} días que quedan (promedio: ${fmt(st.cu/d)})`:''}`:'¡Meta cumplida! 🎉'}</div>
+ <div class="m ${st.rit>=st.me?'up':'dn'}">A este ritmo cierras en ${fmt(st.rit)}</div>${ly?`<div class=m>vs mismo tramo de ${PM?MES[pm]:y-1}: ${dlt(st.cu,ly)}</div>`:''}`:`<div class=m>Sin meta ni datos de ${PM?MES[pm]:MES[m]+' '+(y-1)} para esto. Escribe una meta:</div>`}
+ <div class=m style="margin-top:8px">Meta editable (por defecto ${PM?'igual que '+MES[pm]:MES[m]+' '+(y-1)+' '+(S.g>=0?'+':'')+S.g+'%'})</div><input type=number inputmode=decimal value="${st.me||''}" data-k="${esc(st.k2)}" onchange="setMeta(this.value,this.dataset.k)"></div>`;
  const a=mon(y),b=mon(y-1),mx=Math.max(...a,...b,1);
  let svg='<svg viewBox="0 0 344 156" width="100%">';
  for(let i=0;i<12;i++){const x=i*28+4,h1=a[i]/mx*136,h2=b[i]/mx*136;svg+=`<rect x="${x}" y="${136-h2}" width="11" height="${h2}" rx="2" fill="#5b6475"/><rect x="${x+12}" y="${136-h1}" width="11" height="${h1}" rx="2" fill="#ff6a5e"/><text x="${x+12}" y="150" font-size="9" fill="#8d95a6" text-anchor="middle">${MES[i]}</text>`}
@@ -178,7 +182,7 @@ function ing(){
  <button class=fab onclick=openF()>＋</button>`}
 const ev=s=>+((s.match(/[+-]?[\d.]+/g)||[]).reduce((a,x)=>a+ +x,0)).toFixed(2);
 function openF(id){const r=id?S.ing.find(x=>x.id==id):null;
- S.f=r?{id:r.id,fecha:r.fecha,cat:r.categoria,mon:r.moneda||'NIO',ex:String(r.monto_orig??r.monto),tc:r.tc||S.tc,nota:r.nota||''}:{fecha:hoy(),cat:'',mon:'NIO',ex:'',tc:S.tc,nota:''};render()}
+ S.f=r?{id:r.id,fecha:r.fecha,cat:r.categoria,mon:r.moneda||'NIO',ex:String(r.monto_orig??r.monto),tc:r.tc||S.tc,nota:r.nota||''}:{fecha:hoy(),cat:cats().some(c=>c.n=='Ventas')?'Ventas':'',mon:'NIO',ex:'',tc:S.tc,nota:''};render()}
 function setMon(m){S.f.mon=m;render()}
 function pick(n){S.f.cat=n;document.querySelectorAll('.cat').forEach(e=>e.classList.toggle('on',e.dataset.c==n))}
 function key(k){const f=S.f||S.m;let e=f.ex;if(e.length>24&&k!='<')return;
@@ -219,6 +223,7 @@ function delCat(){const o=cats()[S.ce.x];if(S.ing.some(r=>r.categoria==o.n))retu
 const ks=t=>K(t.getFullYear(),t.getMonth(),t.getDate()),addD=(t,n)=>{const u=new Date(t);u.setDate(u.getDate()+n);return u};
 const al=(Y,m,d,ref)=>{const t=new Date(Y,m,d),x=ref.getDay()-t.getDay();t.setDate(t.getDate()+((((x+3)%7)+7)%7-3));return t};
 const cfgSave=()=>mut('config','ups',{user_id:S.uid,tc:S.tc,metas:S.mt});
+const togRef=()=>{S.mt._ref=S.mt._ref=='pm'?'ya':'pm';cfgSave();render()};
 const setMeta=(v,k)=>{if(+v>0)S.mt[k]=+v;else delete S.mt[k];cfgSave();render()};
 const catsByUse=()=>{const c={},lim=ad(-90);S.ing.forEach(r=>{if(r.fecha>=lim)c[r.categoria]=(c[r.categoria]||0)+1});return[...cats()].sort((a,b)=>(c[b.n]||0)-(c[a.n]||0))};
 const lastIng=()=>S.ing.reduce((a,x)=>!a||x.id>a.id?x:a,null);
