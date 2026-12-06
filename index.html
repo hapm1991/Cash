@@ -7,11 +7,13 @@
 <meta name="apple-mobile-web-app-title" content="TiTi Cell">
 <link rel="icon" href="icon-180.png">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://jlixinvggjyixsdoyvri.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <style>
 :root{--bg:#1c1e24;--c:#262a33;--l:#343946;--t:#f2f3f6;--m:#8d95a6;--a:#ff6a5e;--g:#3ecf8e}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--t);font:15px -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
-main{padding:14px;max-width:640px;margin:auto}
+main{padding:14px;max-width:1100px;margin:auto}
 .card{background:var(--c);border-radius:14px;padding:14px;margin-bottom:12px}
 h2{margin:0 0 8px;font-size:16px}
 .big{font-size:28px;font-weight:700}.m{color:var(--m);font-size:13px}
@@ -41,10 +43,21 @@ a{cursor:pointer}
 .wa{width:42px;height:42px;border-radius:50%;background:#25d366;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .mid{flex:1;overflow:auto;padding:0 14px}.cp{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
 .chip{display:inline-block;padding:8px 12px;border-radius:16px;background:var(--c);font-size:13px;border:1px solid var(--l)}.chip.on{border-color:var(--g);color:var(--g)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;align-items:start}
+.grid>.card,.grid>.wide{margin:0}.wide{grid-column:1/-1}.col{max-width:720px;margin:0 auto}.nl{display:none}
+body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+.r[onclick]{cursor:pointer}.r[onclick]:hover,button:hover{filter:brightness(1.12)}
+@media (min-width:700px){.ov{padding-left:max(env(safe-area-inset-left),calc((100vw - 520px)/2));padding-right:max(env(safe-area-inset-right),calc((100vw - 520px)/2))}}
+@media (min-width:900px) and (min-height:560px){
+ body{padding:env(safe-area-inset-top) 0 24px 220px}
+ nav{top:0;right:auto;width:220px;flex-direction:column;justify-content:flex-start;gap:4px;padding:calc(env(safe-area-inset-top) + 18px) 12px 12px;border-top:0;border-right:1px solid var(--l)}
+ nav a{text-align:left;padding:13px 16px;border-radius:12px;font-size:16px;flex:none}nav a.on{background:var(--bg)}
+ .nl{display:flex;padding:4px 12px 18px}.brand{display:none}main{padding:26px}
+ .fab{right:max(24px,calc((100vw - 220px - 720px)/2 + 24px));bottom:28px}}
+@media (max-height:520px){.ov{overflow-y:auto}.ov>*{flex-shrink:0}.cats,.mid{flex:none;overflow:visible}.pad .k{padding:9px 0}}
 </style></head><body>
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const SUPABASE_URL='https://jlixinvggjyixsdoyvri.supabase.co',SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpsaXhpbnZnZ2p5aXhzZG95dnJpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk2OTgwOTksImV4cCI6MjEwNTI3NDA5OX0.W_1GGPHstxFFUwgt868CmOf5xSL0-aUCRPHe-MFapKU';
 const OK=!!window.supabase,sb=OK?supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
@@ -55,23 +68,32 @@ const money=(n,m)=>(m=='USD'?'US$ ':'C$ ')+(+n).toLocaleString('en-US',{minimumF
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hoy=()=>{const t=new Date();return K(t.getFullYear(),t.getMonth(),t.getDate())};
-const S={tab:'tend',ing:[],cli:[],mov:[],sel:null,g:null,tc:36.5,cats:[],uid:null,f:null,ce:null,m:null,cl:null,e:null};
+const S={tab:'tend',ing:[],cli:[],mov:[],sel:null,g:null,tc:36.5,cats:[],uid:null,sig:null,f:null,ce:null,m:null,cl:null,e:null};
 const dlt=(a,b)=>{if(!b)return'';const v=(a/b-1)*100;return`<span class="${v>=0?'up':'dn'}">${v>=0?'▲':'▼'} ${Math.abs(v).toFixed(1)}%</span>`};
 const dw=(n,t,ty)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:ty||'text/csv'}));a.download=n;a.click()};
 
-async function init(){if(!OK)return $('#app').innerHTML='<main><div class=card style="margin-top:18vh"><h2>No se pudo cargar Supabase</h2><p class=m>Abre la app desde tu sitio de GitHub Pages con internet. El visor del chat no la carga.</p></div></main>';const{data:{session}}=await sb.auth.getSession();session?cargar():login()}
-function login(msg=''){$('#app').innerHTML=`<main><div class=card style="margin-top:12vh;text-align:center"><img src="${LOGO}" width=96 height=96 alt="" style="border-radius:50%"><h2>TiTi Cell</h2><input id=em type=email placeholder="Correo"><input id=pw type=password placeholder="Contraseña"><button onclick=doLogin()>Entrar</button><p class="m dn">${esc(msg)}</p></div></main>`}
+async function init(){if(!OK)return $('#app').innerHTML='<main><div class=card style="margin-top:18vh"><h2>No se pudo cargar Supabase</h2><p class=m>Abre la app desde tu sitio de GitHub Pages con internet. El visor del chat no la carga.</p></div></main>';const{data:{session}}=await sb.auth.getSession();if(!session)return login();S.uid=session.user.id;try{const c=JSON.parse(localStorage.getItem(CK));if(c&&c.u==S.uid){S.sig=c.sg;S.ing=c.ing;S.cli=c.cli;S.mov=c.mov;S.cats=c.cats;S.tc=c.tc;render()}}catch(e){}cargar(true)}
+function login(msg=''){$('#app').innerHTML=`<main><div class=card style="margin:12vh auto 0;max-width:380px;text-align:center"><img src="${LOGO}" width=96 height=96 alt="" style="border-radius:50%"><h2>TiTi Cell</h2><input id=em type=email placeholder="Correo"><input id=pw type=password placeholder="Contraseña"><button onclick=doLogin()>Entrar</button><p class="m dn">${esc(msg)}</p></div></main>`}
 async function doLogin(){const{error}=await sb.auth.signInWithPassword({email:em.value,password:pw.value});error?login(error.message):cargar()}
-async function all(t){let r=[],i=0;for(;;){const{data,error}=await sb.from(t).select('*').order('id').range(i,i+999);if(error)throw error;r=r.concat(data);if(data.length<1000)return r;i+=1000}}
-async function cargar(){$('#app').innerHTML='<main class=m>Cargando…</main>';
+const CK='titi-cache-v1',ICOLS='id,fecha,categoria,monto,moneda,monto_orig,tc,nota,origen';
+const busy=()=>S.f||S.m||S.ce||S.cl||S.e||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement&&document.activeElement.tagName);
+const salir=()=>{try{localStorage.removeItem(CK)}catch(e){}S.sig=null;S.ing=[];S.cli=[];S.mov=[];S.cats=[];sb.auth.signOut().then(login)};
+const loadX=()=>window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('No se pudo cargar el lector de Excel'));document.head.appendChild(s)});
+async function all(t,cols='*'){const f=i=>sb.from(t).select(cols,i?{}:{count:'exact'}).order('id').range(i*1000,i*1000+999);
+ const r=await f(0);if(r.error)throw r.error;const n=Math.ceil((r.count||0)/1000);
+ const R=await Promise.all(Array.from({length:Math.max(0,n-1)},(_,i)=>f(i+1)));return r.data.concat(...R.map(x=>{if(x.error)throw x.error;return x.data}))}
+async function cargar(bg){const first=!S.cats.length&&!S.ing.length;let changed=false;
+ if(first)$('#app').innerHTML='<main class=m>Cargando…</main>';
  try{const{data:{session}}=await sb.auth.getSession();S.uid=session.user.id;
-  let[ing,cli,mov,cat,cfg]=await Promise.all([all('ingresos'),all('clientes'),all('cartera_mov'),all('categorias'),sb.from('config').select('*')]);
+  let[ing,cli,mov,cat,cfg]=await Promise.all([all('ingresos',ICOLS),all('clientes'),all('cartera_mov'),all('categorias'),sb.from('config').select('*')]);
   if(!cat.length){const r=await sb.from('categorias').insert(CATS0.map(c=>({nombre:c.n,icono:c.i,color:c.c})));if(r.error)throw r.error;cat=await all('categorias')}
   if(cfg.error)throw cfg.error;if(!cfg.data.length){const r=await sb.from('config').insert({tc:36.5});if(r.error)throw r.error;cfg.data=[{tc:36.5}]}
-  S.ing=ing;S.cli=cli;S.mov=mov;S.cats=cat.map(r=>({id:r.id,n:r.nombre,i:r.icono,c:r.color}));S.tc=+cfg.data[0].tc}
- catch(e){return $('#app').innerHTML=`<main><div class=card><h2>No se pudo cargar</h2><p class="m dn">${esc(e.message)}</p><p class=m>¿Ya ejecutaste supabase.sql en Supabase?</p><button onclick=cargar()>Reintentar</button><button class=s onclick="sb.auth.signOut().then(login)">Cerrar sesión</button></div></main>`}
- render()}
-function render(){const T={tend,ing,cart,mas};$('#app').innerHTML=`<main><div class=rw style="margin-bottom:10px"><img src="${LOGO}" width=34 height=34 alt="" style="border-radius:50%"><b>TiTi Cell</b></div>${T[S.tab]()}</main><nav>${[['tend','📈 Tendencias'],['ing','＋ Ingresos'],['cart','👥 Cartera'],['mas','⚙︎ Ajustes']].map(([k,l])=>`<a class="${S.tab==k?'on':''}" onclick="S.tab='${k}';render()">${l}</a>`).join('')}</nav>${S.f?sheet():''}${S.ce?csheet():''}${S.m?msheet():''}${S.cl?clsheet():''}${S.e?esheet():''}`;(S.f||S.m)&&upd()}
+  const tc=+cfg.data[0].tc,sg=JSON.stringify([ing,cli,mov,cat,tc]);
+  if(sg!==S.sig){changed=true;S.sig=sg;S.ing=ing;S.cli=cli;S.mov=mov;S.cats=cat.map(r=>({id:r.id,n:r.nombre,i:r.icono,c:r.color}));S.tc=tc;
+   try{localStorage.setItem(CK,JSON.stringify({u:S.uid,sg,ing,cli,mov,cats:S.cats,tc}))}catch(e){}}}
+ catch(e){if(!first)return toast(e.message);return $('#app').innerHTML=`<main><div class=card><h2>No se pudo cargar</h2><p class="m dn">${esc(e.message)}</p><p class=m>¿Ya ejecutaste supabase.sql en Supabase?</p><button onclick=cargar()>Reintentar</button><button class=s onclick="salir()">Cerrar sesión</button></div></main>`}
+ if(bg?(!busy()&&(changed||first)):true)render()}
+function render(){const T={tend,ing,cart,mas};$('#app').innerHTML=`<main><div class="rw brand" style="margin-bottom:10px"><img src="${LOGO}" width=34 height=34 alt="" style="border-radius:50%"><b>TiTi Cell</b></div><div class="${S.tab=='tend'||S.tab=='mas'?'grid':'col'}">${T[S.tab]()}</div></main><nav><div class="rw nl"><img src="${LOGO}" width=34 height=34 alt="" style="border-radius:50%"><b>TiTi Cell</b></div>${[['tend','📈 Tendencias'],['ing','＋ Ingresos'],['cart','👥 Cartera'],['mas','⚙︎ Ajustes']].map(([k,l])=>`<a class="${S.tab==k?'on':''}" onclick="S.tab='${k}';render()">${l}</a>`).join('')}</nav>${S.f?sheet():''}${S.ce?csheet():''}${S.m?msheet():''}${S.cl?clsheet():''}${S.e?esheet():''}`;(S.f||S.m)&&upd()}
 async function delRow(t,id){if(!ask('¿Borrar este registro?'))return;const{error}=await sb.from(t).delete().eq('id',id);error?toast(error.message):cargar()}
 
 /* ---------- TENDENCIAS ---------- */
@@ -98,7 +120,7 @@ function tend(){
  <div class=m>vs ${MES[pm]} mismo periodo (${fmt(prev)}) ${dlt(cur,prev)}<br>${MES[pm]} completo: ${fmt(prevF)}</div></div>
  <div class=card><h2>Acumulado ${y} al ${d}/${m+1}</h2><div class=big>${fmt(Y0)}</div>
  <div class="${ok?'up':'dn'}"><b>${ok?'Vas bien':'Vas por debajo'}</b> ${dlt(Y0,yp)} <span class=m>vs ${y-1} (${fmt(yp)})</span></div></div>
- <div style="margin-bottom:12px"><button class=s onclick=openE()>🥧 Ingresos por categoría · elegir periodo</button></div><div class=card><h2>Proyección de cierre ${y}</h2><div class=big>${fmt(proj)}</div>
+ <div class=wide><button class=s onclick=openE()>🥧 Ingresos por categoría · elegir periodo</button></div><div class=card><h2>Proyección de cierre ${y}</h2><div class=big>${fmt(proj)}</div>
  <div class=m>${full.length?`Según cuánto se acumulaba a esta fecha en ${full.join(', ')}. `:'Faltan años completos. '}${dlt(proj,tot(y-1))} vs ${y-1} (${fmt(tot(y-1))})</div></div>
  <div class=card><h2>Meta ${y+1}</h2><div class=m>Crecimiento sobre la proyección (histórico: ${ag.toFixed(1)}%)</div>
  <input type=number step=0.1 value="${S.g}" onchange="S.g=+this.value;render()"><div class=big>${fmt(next)}</div>
@@ -142,8 +164,9 @@ function sheet(){const f=S.f,ks=['7','8','9','<','4','5','6','+','1','2','3','-'
  <div class=pad>${ks.map(k=>`<button class="k ${k=='ok'?'okb':'+-<'.includes(k)?'op':''}" onclick="${k=='ok'?'saveIng()':`key('${k}')`}">${k=='ok'?'✓':k=='<'?'⌫':k=='-'?'−':k}</button>`).join('')}</div></div>`}
 async function saveIng(){const f=S.f,v=ev(f.ex),u=f.mon=='USD';if(!f.cat)return toast('Elige una categoría');if(!(v>0))return toast('Escribe un monto');
  const row={fecha:f.fecha,categoria:f.cat,moneda:f.mon,monto_orig:v,tc:u?f.tc:1,monto:u?+(v*f.tc).toFixed(2):v,nota:f.nota||null};
- const{error}=f.id?await sb.from('ingresos').update(row).eq('id',f.id):await sb.from('ingresos').insert(row);error?toast(error.message):(S.f=null,cargar())}
-async function delIng(){const f=S.f;if(!f.cf){f.cf=1;$('#bd').textContent='¿Seguro? Toca otra vez';return}await sb.from('ingresos').delete().eq('id',f.id);S.f=null;cargar()}
+ const{data,error}=f.id?await sb.from('ingresos').update(row).eq('id',f.id).select(ICOLS):await sb.from('ingresos').insert(row).select(ICOLS);if(error)return toast(error.message);
+ const nr=data&&data[0];if(nr){const i=S.ing.findIndex(x=>x.id==nr.id);i<0?S.ing.push(nr):S.ing[i]=nr}S.f=null;render();cargar()}
+async function delIng(){const f=S.f;if(!f.cf){f.cf=1;$('#bd').textContent='¿Seguro? Toca otra vez';return}await sb.from('ingresos').delete().eq('id',f.id);S.ing=S.ing.filter(x=>x.id!=f.id);S.f=null;render();cargar()}
 const setTC=async v=>{if(!(+v>0))return;S.tc=+v;const{error}=await sb.from('config').upsert({user_id:S.uid,tc:+v});if(error)toast(error.message)};
 const EMO=['🛒','🛍️','💳','📱','🌐','🛡️','🏦','📶','💱','👤','💸','🧾','🎰','🔨','🔧','🎧','🔋','💻','📦','🚚','⚡','💰','🏪','🎁'],COL=['#ff6a5e','#ff9a4d','#ffd23f','#3ecf8e','#4aa3ff','#8b7bff','#e86bd0','#8d95a6'];
 function openC(x){const o=cats()[x];S.ce=x>=0?{x,n:o.n,ic:o.i,c:o.c}:{x:-1,n:'',ic:'📦',c:'#ff6a5e'};render()}
@@ -241,11 +264,11 @@ function mas(){const ys=[...new Set(S.ing.map(r=>r.fecha.slice(0,4)))].sort().re
  <div class=card><h2>Backup</h2><button onclick=backup()>Descargar backup completo (.json)</button><div class=m style="margin-top:8px">Restaurar un backup .json</div><input type=file accept=".json" onchange="restore(this.files[0])"></div>
  <div class=card><h2>Importar backup de la otra app (.xlsx)</h2><div class=m>Reemplaza los ingresos importados antes; los que agregues aquí a mano se conservan. Solo importa ingresos.</div><input type=file accept=".xlsx" onchange="imp(this.files[0])"></div>
  <div class=card><h2>Reportes (CSV)</h2><select id=ry>${ys.map(y=>`<option>${y}</option>`).join('')}</select><button class=s onclick=repIng()>Ingresos por categoría y mes</button><button class=s onclick=repCart()>Cartera: saldo por cliente</button></div>
- <div class=card><button class=s onclick="sb.auth.signOut().then(login)">Cerrar sesión</button></div>`}
+ <div class=card><button class=s onclick="salir()">Cerrar sesión</button></div>`}
 const backup=()=>dw(`titicell-backup-${hoy()}.json`,JSON.stringify({ingresos:S.ing,clientes:S.cli,cartera_mov:S.mov,categorias:S.cats.map(c=>({id:c.id,nombre:c.n,icono:c.i,color:c.c})),tc:S.tc}),'application/json');
 async function restore(f){if(!f)return;const j=JSON.parse(await f.text());if(!ask('¿Restaurar? Se reemplazan los registros con el mismo ID.'))return;
  for(const t of['categorias','clientes','ingresos','cartera_mov'])for(let i=0;i<(j[t]||[]).length;i+=500){const{error}=await sb.from(t).upsert(j[t].slice(i,i+500));if(error)return toast(t+': '+error.message)}cargar()}
-async function imp(f){if(!f)return;const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+async function imp(f){if(!f)return;try{await loadX()}catch(e){return toast(e.message)}const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
  const dt=v=>typeof v=='number'?new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10):String(v).slice(0,10);
  const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true}).slice(1).filter(r=>r[6]=='Ingreso'&&r[0]&&+r[5])
   .map(r=>({fecha:dt(r[0]),categoria:String(r[2]||'Sin categoría').trim(),monto:+r[5],nota:r[4]?String(r[4]):null,moneda:r[10]=='USD'?'USD':'NIO',monto_orig:+r[9],tc:r[10]=='USD'?+(r[5]/r[9]).toFixed(4):1,origen:'import'}));
@@ -258,5 +281,7 @@ const csv=r=>'\ufeff'+r.map(x=>x.map(v=>`"${v}"`).join(',')).join('\n');
 function repIng(){const Y=ry.value,c={};S.ing.filter(r=>r.fecha.startsWith(Y)).forEach(r=>{(c[r.categoria]??=Array(12).fill(0))[+r.fecha.slice(5,7)-1]+=+r.monto});
  dw(`ingresos-${Y}.csv`,csv([['Categoría',...MES,'Total'],...Object.entries(c).map(([k,v])=>[k,...v,v.reduce((a,b)=>a+b)])]))}
 function repCart(){dw(`cartera-${hoy()}.csv`,csv([['Cliente','Teléfono','Moneda','Deudas','Abonos','Saldo'],...S.cli.flatMap(c=>['NIO','USD'].map(m=>{const mv=MV(c.id).filter(x=>mo(x)==m),f=t=>mv.filter(x=>x.tipo==t).reduce((s,x)=>s+ +x.monto,0);return[c.nombre,c.telefono||'',m,f('deuda'),f('abono'),bal(c.id,m)]}).filter(r=>r[3]||r[4]))]))}
+document.addEventListener('keydown',e=>{const f=S.f||S.m;if(!f||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;const k=e.key;
+ if(/^[0-9.+-]$/.test(k))key(k);else if(k=='Backspace')key('<');else if(k=='Enter')S.f?saveIng():saveM();else if(k=='Escape'){S.f=null;S.m=null;render()}});
 init();
 </script></body></html>
