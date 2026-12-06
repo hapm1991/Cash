@@ -55,7 +55,9 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
  .nl{display:flex;padding:4px 12px 18px}.brand{display:none}main{padding:26px}
  .fab{right:max(24px,calc((100vw - 220px - 720px)/2 + 24px));bottom:28px}}
 @media (max-height:520px){.ov{overflow-y:auto}.ov>*{flex-shrink:0}.cats,.mid{flex:none;overflow:visible}.pad .k{padding:9px 0}}
+#sy{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 6px);right:10px;z-index:8;background:#ffd23f;color:#222;font-size:12px;font-weight:600;padding:5px 10px;border-radius:12px}
 </style></head><body>
+<div id="sy"></div>
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -68,30 +70,56 @@ const money=(n,m)=>(m=='USD'?'US$ ':'C$ ')+(+n).toLocaleString('en-US',{minimumF
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hoy=()=>{const t=new Date();return K(t.getFullYear(),t.getMonth(),t.getDate())};
-const S={tab:'tend',ing:[],cli:[],mov:[],sel:null,g:null,tc:36.5,cats:[],uid:null,sig:null,f:null,ce:null,m:null,cl:null,e:null};
+const S={tab:'tend',ing:[],cli:[],mov:[],sel:null,g:null,tc:36.5,cats:[],uid:null,sig:null,al:true,mt:{},f:null,ce:null,m:null,cl:null,e:null};
 const dlt=(a,b)=>{if(!b)return'';const v=(a/b-1)*100;return`<span class="${v>=0?'up':'dn'}">${v>=0?'▲':'▼'} ${Math.abs(v).toFixed(1)}%</span>`};
 const dw=(n,t,ty)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:ty||'text/csv'}));a.download=n;a.click()};
 
-async function init(){if(!OK)return $('#app').innerHTML='<main><div class=card style="margin-top:18vh"><h2>No se pudo cargar Supabase</h2><p class=m>Abre la app desde tu sitio de GitHub Pages con internet. El visor del chat no la carga.</p></div></main>';const{data:{session}}=await sb.auth.getSession();if(!session)return login();S.uid=session.user.id;try{const c=JSON.parse(localStorage.getItem(CK));if(c&&c.u==S.uid){S.sig=c.sg;S.ing=c.ing;S.cli=c.cli;S.mov=c.mov;S.cats=c.cats;S.tc=c.tc;render()}}catch(e){}cargar(true)}
+async function init(){if(!OK)return $('#app').innerHTML='<main><div class=card style="margin-top:18vh"><h2>No se pudo cargar Supabase</h2><p class=m>Abre la app desde tu sitio de GitHub Pages con internet. El visor del chat no la carga.</p></div></main>';const{data:{session}}=await sb.auth.getSession();if(!session)return login();S.uid=session.user.id;try{const c=JSON.parse(localStorage.getItem(CK));if(c&&c.u==S.uid){S.sig=c.sg;S.ing=c.ing;S.cli=c.cli;S.mov=c.mov;S.cats=c.cats;S.tc=c.tc;S.mt=c.mt||{};render()}}catch(e){}cargar(true)}
 function login(msg=''){$('#app').innerHTML=`<main><div class=card style="margin:12vh auto 0;max-width:380px;text-align:center"><img src="${LOGO}" width=96 height=96 alt="" style="border-radius:50%"><h2>TiTi Cell</h2><input id=em type=email placeholder="Correo"><input id=pw type=password placeholder="Contraseña"><button onclick=doLogin()>Entrar</button><p class="m dn">${esc(msg)}</p></div></main>`}
 async function doLogin(){const{error}=await sb.auth.signInWithPassword({email:em.value,password:pw.value});error?login(error.message):cargar()}
 const CK='titi-cache-v1',ICOLS='id,fecha,categoria,monto,moneda,monto_orig,tc,nota,origen';
 const busy=()=>S.f||S.m||S.ce||S.cl||S.e||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement&&document.activeElement.tagName);
-const salir=()=>{try{localStorage.removeItem(CK)}catch(e){}S.sig=null;S.ing=[];S.cli=[];S.mov=[];S.cats=[];sb.auth.signOut().then(login)};
+const salir=()=>{if(Q().length&&!ask('Hay cambios sin sincronizar y se perderían. ¿Cerrar sesión?'))return;try{localStorage.removeItem(CK);localStorage.removeItem('titi-q')}catch(e){}S.sig=null;S.ing=[];S.cli=[];S.mov=[];S.cats=[];sb.auth.signOut().then(login)};
 const loadX=()=>window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('No se pudo cargar el lector de Excel'));document.head.appendChild(s)});
+/* ---------- SIN CONEXIÓN: cola de cambios + sincronización ---------- */
+const newId=()=>Date.now()*1000+Math.floor(Math.random()*1000);
+const Q=()=>{try{return JSON.parse(localStorage.getItem('titi-q'))||[]}catch(e){return[]}},setQ=q=>{try{localStorage.setItem('titi-q',JSON.stringify(q))}catch(e){}};
+const LOC={ingresos:()=>S.ing,clientes:()=>S.cli,cartera_mov:()=>S.mov,categorias:()=>S.cats};
+const saveCache=()=>{try{localStorage.setItem(CK,JSON.stringify({u:S.uid,sg:S.sig,ing:S.ing,cli:S.cli,mov:S.mov,cats:S.cats,tc:S.tc,mt:S.mt}))}catch(e){}};
+function mut(t,op,srv,id,loc){const A=LOC[t]&&LOC[t](),i=A?A.findIndex(x=>x.id==id):-1;
+ if(A){if(op=='ins')A.push({...(loc||srv),id});else if(op=='upd'&&i>=0)Object.assign(A[i],loc||srv);else if(op=='del'&&i>=0){A.splice(i,1);if(t=='clientes')S.mov=S.mov.filter(x=>x.cliente_id!=id)}}
+ setQ([...Q(),{t,op,id,srv}]);saveCache();sync();flush()}
+async function send(o){try{const T=sb.from(o.t);let r;
+ if(o.op=='ins')r=await T.insert({...o.srv,id:o.id});else if(o.op=='upd')r=await T.update(o.srv).eq('id',o.id);else if(o.op=='del')r=await T.delete().eq('id',o.id);
+ else if(o.op=='ups')r=await T.upsert(o.srv);else r=await T.update({categoria:o.srv.n}).eq('categoria',o.srv.o);
+ return r.error}catch(e){return{message:'sin conexión'}}}
+let flushing=false;
+async function flush(){if(flushing)return;flushing=true;let did=false;
+ while(Q().length){const e=await send(Q()[0]);if(e&&!e.code)break;if(e&&e.code!='23505')toast('No se pudo sincronizar: '+e.message);setQ(Q().slice(1));did=true}
+ flushing=false;sync();if(did&&!Q().length)cargar(true)}
+function sync(){const n=Q().length,el=$('#sy');if(!el)return;el.textContent=!navigator.onLine?'Sin conexión'+(n?' · '+n+' pendientes':''):n?'Sincronizando '+n+'…':'';el.style.display=el.textContent?'block':'none'}
+const IC=ICOLS.split(',');let ch;
+function apply(p){const t=p.table,A=LOC[t]&&LOC[t](),id=(p.new&&p.new.id)||(p.old&&p.old.id);
+ if(t=='config'){if(p.new){S.tc=+p.new.tc;S.mt=p.new.metas||{}}}
+ else if(A){const i=A.findIndex(x=>x.id==id);
+  if(p.eventType=='DELETE'){if(i>=0)A.splice(i,1);if(t=='clientes')S.mov=S.mov.filter(x=>x.cliente_id!=id)}
+  else{const n=p.new,r=t=='categorias'?{id,n:n.nombre,i:n.icono,c:n.color}:t=='ingresos'?Object.fromEntries(IC.map(k=>[k,n[k]])):n;i<0?A.push(r):A[i]=r}}
+ saveCache();if(!busy())render()}
+function live(){if(ch||!sb.channel)return;try{ch=sb.channel('cambios').on('postgres_changes',{event:'*',schema:'public'},apply).subscribe()}catch(e){}}
 async function all(t,cols='*'){const f=i=>sb.from(t).select(cols,i?{}:{count:'exact'}).order('id').range(i*1000,i*1000+999);
  const r=await f(0);if(r.error)throw r.error;const n=Math.ceil((r.count||0)/1000);
  const R=await Promise.all(Array.from({length:Math.max(0,n-1)},(_,i)=>f(i+1)));return r.data.concat(...R.map(x=>{if(x.error)throw x.error;return x.data}))}
-async function cargar(bg){const first=!S.cats.length&&!S.ing.length;let changed=false;
+async function cargar(bg){if(Q().length){await flush();if(Q().length)return}
+ const first=!S.cats.length&&!S.ing.length;let changed=false;
  if(first)$('#app').innerHTML='<main class=m>Cargando…</main>';
  try{const{data:{session}}=await sb.auth.getSession();S.uid=session.user.id;
   let[ing,cli,mov,cat,cfg]=await Promise.all([all('ingresos',ICOLS),all('clientes'),all('cartera_mov'),all('categorias'),sb.from('config').select('*')]);
   if(!cat.length){const r=await sb.from('categorias').insert(CATS0.map(c=>({nombre:c.n,icono:c.i,color:c.c})));if(r.error)throw r.error;cat=await all('categorias')}
   if(cfg.error)throw cfg.error;if(!cfg.data.length){const r=await sb.from('config').insert({tc:36.5});if(r.error)throw r.error;cfg.data=[{tc:36.5}]}
-  const tc=+cfg.data[0].tc,sg=JSON.stringify([ing,cli,mov,cat,tc]);
-  if(sg!==S.sig){changed=true;S.sig=sg;S.ing=ing;S.cli=cli;S.mov=mov;S.cats=cat.map(r=>({id:r.id,n:r.nombre,i:r.icono,c:r.color}));S.tc=tc;
-   try{localStorage.setItem(CK,JSON.stringify({u:S.uid,sg,ing,cli,mov,cats:S.cats,tc}))}catch(e){}}}
- catch(e){if(!first)return toast(e.message);return $('#app').innerHTML=`<main><div class=card><h2>No se pudo cargar</h2><p class="m dn">${esc(e.message)}</p><p class=m>¿Ya ejecutaste supabase.sql en Supabase?</p><button onclick=cargar()>Reintentar</button><button class=s onclick="salir()">Cerrar sesión</button></div></main>`}
+  const tc=+cfg.data[0].tc,mt=cfg.data[0].metas||{},sg=JSON.stringify([ing,cli,mov,cat,tc,mt]);
+  if(sg!==S.sig){changed=true;S.sig=sg;S.ing=ing;S.cli=cli;S.mov=mov;S.cats=cat.map(r=>({id:r.id,n:r.nombre,i:r.icono,c:r.color}));S.tc=tc;S.mt=mt;saveCache()}
+  live()}
+ catch(e){if(!first)return e.code?toast(e.message):sync();return $('#app').innerHTML=`<main><div class=card><h2>No se pudo cargar</h2><p class="m dn">${esc(e.message)}</p><p class=m>Si no tienes internet, ábrela una vez con conexión. Si es la primera vez, ¿ya ejecutaste supabase.sql?</p><button onclick=cargar()>Reintentar</button><button class=s onclick="salir()">Cerrar sesión</button></div></main>`}
  if(bg?(!busy()&&(changed||first)):true)render()}
 function render(){const T={tend,ing,cart,mas};$('#app').innerHTML=`<main><div class="rw brand" style="margin-bottom:10px"><img src="${LOGO}" width=34 height=34 alt="" style="border-radius:50%"><b>TiTi Cell</b></div><div class="${S.tab=='tend'||S.tab=='mas'?'grid':'col'}">${T[S.tab]()}</div></main><nav><div class="rw nl"><img src="${LOGO}" width=34 height=34 alt="" style="border-radius:50%"><b>TiTi Cell</b></div>${[['tend','📈 Tendencias'],['ing','＋ Ingresos'],['cart','👥 Cartera'],['mas','⚙︎ Ajustes']].map(([k,l])=>`<a class="${S.tab==k?'on':''}" onclick="S.tab='${k}';render()">${l}</a>`).join('')}</nav>${S.f?sheet():''}${S.ce?csheet():''}${S.m?msheet():''}${S.cl?clsheet():''}${S.e?esheet():''}`;(S.f||S.m)&&upd()}
 async function delRow(t,id){if(!ask('¿Borrar este registro?'))return;const{error}=await sb.from(t).delete().eq('id',id);error?toast(error.message):cargar()}
@@ -103,23 +131,30 @@ function tend(){
  const sum=(a,b)=>S.ing.reduce((s,r)=>r.fecha>=a&&r.fecha<=b?s+ +r.monto:s,0);
  const yrs=[...new Set(S.ing.map(r=>+r.fecha.slice(0,4)))].sort(),f0=yrs[0];
  const minD=S.ing.reduce((a,r)=>r.fecha<a?r.fecha:a,'9999'),part=minD>K(f0,0,31);
- const tot=Y=>sum(K(Y,0,1),K(Y,11,31)),ytd=Y=>sum(K(Y,0,1),K(Y,m,Math.min(d,dim(Y,m)))),mtd=Y=>sum(K(Y,m,1),K(Y,m,Math.min(d,dim(Y,m))));
+ const tot=Y=>sum(K(Y,0,1),K(Y,11,31)),refY=new Date(y,0,1),refM=new Date(y,m,1),nY=Math.round((new Date(y,m,d)-refY)/864e5)+1,wsum=(s,n)=>sum(ks(s),ks(addD(s,n-1)));
+ const ytd=Y=>S.al&&Y!=y?wsum(al(Y,0,1,refY),nY):sum(K(Y,0,1),K(Y,m,Math.min(d,dim(Y,m)))),mtd=Y=>S.al&&Y!=y?wsum(al(Y,m,1,refM),d):sum(K(Y,m,1),K(Y,m,Math.min(d,dim(Y,m))));
  const mon=Y=>MES.map((_,i)=>sum(K(Y,i,1),K(Y,i,dim(Y,i))));
- const pm=m?m-1:11,py=m?y:y-1,prev=sum(K(py,pm,1),K(py,pm,Math.min(d,dim(py,pm)))),prevF=sum(K(py,pm,1),K(py,pm,dim(py,pm)));
+ const pm=m?m-1:11,py=m?y:y-1,prev=S.al?wsum(al(py,pm,1,refM),d):sum(K(py,pm,1),K(py,pm,Math.min(d,dim(py,pm)))),prevF=sum(K(py,pm,1),K(py,pm,dim(py,pm)));
  const cur=mtd(y),Y0=ytd(y),AF=yrs.filter(Y=>Y<y&&(Y>f0||!part)),full=AF.slice(-3);
  const R=full.length?full.reduce((s,Y)=>s+tot(Y)/ytd(Y),0)/full.length:0,proj=Y0*R;
  const G=full.filter(Y=>AF.includes(Y-1)).map(Y=>tot(Y)/tot(Y-1)-1),ag=G.length?G.reduce((a,b)=>a+b)/G.length*100:0;
  if(S.g==null)S.g=+ag.toFixed(1);
  const next=proj*(1+S.g/100),sh=i=>full.length?full.reduce((s,Y)=>s+sum(K(Y,i,1),K(Y,i,dim(Y,i)))/tot(Y),0)/full.length:0;
  const yp=ytd(y-1),ok=!yp||Y0>=yp;
+ const base=sum(K(y-1,m,1),K(y-1,m,dim(y-1,m))),mk=y+'-'+p2(m+1),meta=S.mt[mk]??Math.round(base*(1+S.g/100)),fal=Math.max(0,meta-cur),rest=dim(y,m)-d,rit=cur/d*dim(y,m);
+ const mc=meta>0?`<div class=card><h2>Meta de ${MES[m]}</h2><div class=rw style="justify-content:space-between"><span class=big style="font-size:22px">${fmt(cur)}</span><span class=m>de ${fmt(meta)} · ${(cur/meta*100).toFixed(0)}%</span></div>
+ <div style="height:10px;border-radius:6px;background:var(--l);overflow:hidden;margin:8px 0"><div style="width:${Math.min(100,cur/meta*100)}%;height:100%;background:${rit>=meta?'var(--g)':'var(--a)'}"></div></div>
+ <div class=m>${fal?`Te faltan <b>${fmt(fal)}</b>${rest>0?` · <b>${fmt(fal/rest)}</b> por día los ${rest} días que quedan (tu promedio: ${fmt(cur/d)})`:''}`:'¡Meta cumplida! 🎉'}</div>
+ <div class="m ${rit>=meta?'up':'dn'}">A este ritmo cierras en ${fmt(rit)}</div>
+ <div class=m style="margin-top:8px">Meta editable (por defecto ${MES[m]} ${y-1} ${S.g>=0?'+':''}${S.g}%)</div><input type=number inputmode=decimal value="${meta}" onchange="setMeta(this.value,'${mk}')"></div>`:'';
  const a=mon(y),b=mon(y-1),mx=Math.max(...a,...b,1);
  let svg='<svg viewBox="0 0 344 156" width="100%">';
  for(let i=0;i<12;i++){const x=i*28+4,h1=a[i]/mx*136,h2=b[i]/mx*136;svg+=`<rect x="${x}" y="${136-h2}" width="11" height="${h2}" rx="2" fill="#5b6475"/><rect x="${x+12}" y="${136-h1}" width="11" height="${h1}" rx="2" fill="#ff6a5e"/><text x="${x+12}" y="150" font-size="9" fill="#8d95a6" text-anchor="middle">${MES[i]}</text>`}
  svg+='</svg>';
  return`${alertCard()}<div class=card><h2>${MES[m]} ${y} al día ${d}</h2><div class=big>${fmt(cur)}</div>
- <div class=m>vs ${MES[pm]} mismo periodo (${fmt(prev)}) ${dlt(cur,prev)}<br>${MES[pm]} completo: ${fmt(prevF)}</div></div>
+ <div class=m>vs ${MES[pm]} ${S.al?'(mismos días de la semana)':'mismo periodo'} (${fmt(prev)}) ${dlt(cur,prev)}<br>${MES[pm]} completo: ${fmt(prevF)}</div></div>${mc}
  <div class=card><h2>Acumulado ${y} al ${d}/${m+1}</h2><div class=big>${fmt(Y0)}</div>
- <div class="${ok?'up':'dn'}"><b>${ok?'Vas bien':'Vas por debajo'}</b> ${dlt(Y0,yp)} <span class=m>vs ${y-1} (${fmt(yp)})</span></div></div>
+ <div class="${ok?'up':'dn'}"><b>${ok?'Vas bien':'Vas por debajo'}</b> ${dlt(Y0,yp)} <span class=m>vs ${y-1}${S.al?' alineado por día':''} (${fmt(yp)})</span></div></div>
  <div class=wide><button class=s onclick=openE()>🥧 Ingresos por categoría · elegir periodo</button></div><div class=card><h2>Proyección de cierre ${y}</h2><div class=big>${fmt(proj)}</div>
  <div class=m>${full.length?`Según cuánto se acumulaba a esta fecha en ${full.join(', ')}. `:'Faltan años completos. '}${dlt(proj,tot(y-1))} vs ${y-1} (${fmt(tot(y-1))})</div></div>
  <div class=card><h2>Meta ${y+1}</h2><div class=m>Crecimiento sobre la proyección (histórico: ${ag.toFixed(1)}%)</div>
@@ -127,7 +162,7 @@ function tend(){
  <div class=m style="margin:6px 0">Meta por mes, según la estacionalidad histórica</div>
  <div class=g2>${MES.map((n,i)=>`<div class=r><span>${n}</span><b>${fmt(next*sh(i))}</b></div>`).join('')}</div></div>
  <div class=card><h2>Mes a mes</h2>${svg}<div class=m><span style="color:#ff6a5e">■</span> ${y} &nbsp; <span style="color:#5b6475">■</span> ${y-1}</div></div>
- <div class=card><h2>Mismo periodo en cada año</h2><table><tr class=m><th>Año<th>${MES[m]} al ${d}<th>Acum. al ${d}/${m+1}<th>${y} vs él</tr>
+ <div class=card><h2>Mismo periodo en cada año</h2><a class="chip ${S.al?'on':''}" onclick="S.al=!S.al;render()">Alinear por día de la semana</a><div class=m style="margin:6px 0">${S.al?'Cada año se compara con el tramo que tiene los mismos días de la semana.':'Se comparan las mismas fechas del calendario.'}</div><table><tr class=m><th>Año<th>${MES[m]} al ${d}<th>Acum. al ${d}/${m+1}<th>${y} vs él</tr>
  ${yrs.filter(Y=>Y<=y).reverse().map(Y=>`<tr><td>${Y}<td>${fmt(mtd(Y))}<td>${fmt(ytd(Y))}<td>${Y==y?'':dlt(Y0,ytd(Y))}</tr>`).join('')}</table>
  ${part?`<div class=m>${f0} empieza en ${minD}: no se usa para proyectar.</div>`:''}</div>`}
 
@@ -159,15 +194,14 @@ function sheet(){const f=S.f,ks=['7','8','9','<','4','5','6','+','1','2','3','-'
  return`<div class=ov><div class=oh><a onclick="S.f=null;render()">✕</a><b>${f.id?'Editar ingreso':'Nuevo ingreso'}</b>${f.id?`<a id=bd class=dn onclick=delIng()>Borrar</a>`:'<span></span>'}</div>
  <div class=row2 style="padding:0 14px"><button class="${f.mon=='NIO'?'':'s'}" onclick="setMon('NIO')">Córdobas C$</button><button class="${f.mon=='USD'?'':'s'}" onclick="setMon('USD')">Dólares US$</button></div>
  <div class=amt><div id=ex class=big></div><div id=rs class=m></div></div>
- <div class=cats>${cats().map(c=>`<div class="cat ${c.n==f.cat?'on':''}" data-c="${esc(c.n)}" onclick="pick(this.dataset.c)">${tile(c,44)}<small>${esc(c.n)}</small></div>`).join('')}</div>
+ ${f.id?'':lastChip()}<div class=cats>${catsByUse().map(c=>`<div class="cat ${c.n==f.cat?'on':''}" data-c="${esc(c.n)}" onclick="pick(this.dataset.c)">${tile(c,44)}<small>${esc(c.n)}</small></div>`).join('')}</div>
  <div class=row2 style="padding:0 14px"><input type=date value="${f.fecha}" onchange="S.f.fecha=this.value"><input placeholder="Nota (opcional)" value="${esc(f.nota)}" oninput="S.f.nota=this.value"></div>
  <div class=pad>${ks.map(k=>`<button class="k ${k=='ok'?'okb':'+-<'.includes(k)?'op':''}" onclick="${k=='ok'?'saveIng()':`key('${k}')`}">${k=='ok'?'✓':k=='<'?'⌫':k=='-'?'−':k}</button>`).join('')}</div></div>`}
-async function saveIng(){const f=S.f,v=ev(f.ex),u=f.mon=='USD';if(!f.cat)return toast('Elige una categoría');if(!(v>0))return toast('Escribe un monto');
+function saveIng(){const f=S.f,v=ev(f.ex),u=f.mon=='USD';if(!f.cat)return toast('Elige una categoría');if(!(v>0))return toast('Escribe un monto');
  const row={fecha:f.fecha,categoria:f.cat,moneda:f.mon,monto_orig:v,tc:u?f.tc:1,monto:u?+(v*f.tc).toFixed(2):v,nota:f.nota||null};
- const{data,error}=f.id?await sb.from('ingresos').update(row).eq('id',f.id).select(ICOLS):await sb.from('ingresos').insert(row).select(ICOLS);if(error)return toast(error.message);
- const nr=data&&data[0];if(nr){const i=S.ing.findIndex(x=>x.id==nr.id);i<0?S.ing.push(nr):S.ing[i]=nr}S.f=null;render();cargar()}
-async function delIng(){const f=S.f;if(!f.cf){f.cf=1;$('#bd').textContent='¿Seguro? Toca otra vez';return}await sb.from('ingresos').delete().eq('id',f.id);S.ing=S.ing.filter(x=>x.id!=f.id);S.f=null;render();cargar()}
-const setTC=async v=>{if(!(+v>0))return;S.tc=+v;const{error}=await sb.from('config').upsert({user_id:S.uid,tc:+v});if(error)toast(error.message)};
+ f.id?mut('ingresos','upd',row,f.id):mut('ingresos','ins',row,newId(),{...row,origen:'manual'});S.f=null;render()}
+function delIng(){const f=S.f;if(!f.cf){f.cf=1;$('#bd').textContent='¿Seguro? Toca otra vez';return}mut('ingresos','del',null,f.id);S.f=null;render()}
+const setTC=v=>{if(!(+v>0))return;S.tc=+v;cfgSave()};
 const EMO=['🛒','🛍️','💳','📱','🌐','🛡️','🏦','📶','💱','👤','💸','🧾','🎰','🔨','🔧','🎧','🔋','💻','📦','🚚','⚡','💰','🏪','🎁'],COL=['#ff6a5e','#ff9a4d','#ffd23f','#3ecf8e','#4aa3ff','#8b7bff','#e86bd0','#8d95a6'];
 function openC(x){const o=cats()[x];S.ce=x>=0?{x,n:o.n,ic:o.i,c:o.c}:{x:-1,n:'',ic:'📦',c:'#ff6a5e'};render()}
 function csheet(){const e=S.ce;return`<div class=ov><div class=oh><a onclick="S.ce=null;render()">✕</a><b>${e.x>=0?'Editar categoría':'Nueva categoría'}</b><span></span></div>
@@ -175,13 +209,21 @@ function csheet(){const e=S.ce;return`<div class=ov><div class=oh><a onclick="S.
  <div class=m style="margin-top:10px">Ícono</div><div class=pk>${EMO.map(x=>`<a class="${x==e.ic?'on':''}" onclick="S.ce.ic='${x}';render()">${x}</a>`).join('')}</div>
  <div class=m style="margin-top:10px">Color</div><div class=pk>${COL.map(x=>`<a class="${x==e.c?'on':''}" style="background:${x}" onclick="S.ce.c='${x}';render()"></a>`).join('')}</div>
  <button style="margin-top:14px" onclick=saveCat()>Guardar</button>${e.x>=0?`<button class=s onclick=delCat()>Borrar categoría</button>`:''}</div></div>`}
-async function saveCat(){const e=S.ce,n=e.n.trim();if(!n)return toast('Falta el nombre');if(cats().some((c,j)=>c.n==n&&j!=e.x))return toast('Ya existe esa categoría');
- const r={nombre:n,icono:e.ic,color:e.c};let er;
- if(e.x>=0){const o=cats()[e.x];er=(await sb.from('categorias').update(r).eq('id',o.id)).error;if(!er&&o.n!=n)er=(await sb.from('ingresos').update({categoria:n}).eq('categoria',o.n)).error}
- else er=(await sb.from('categorias').insert(r)).error;
- er?toast(er.message):(S.ce=null,cargar())}
-async function delCat(){const o=cats()[S.ce.x];if(S.ing.some(r=>r.categoria==o.n))return toast('Tiene ingresos: no se puede borrar');const{error}=await sb.from('categorias').delete().eq('id',o.id);error?toast(error.message):(S.ce=null,cargar())}
+function saveCat(){const e=S.ce,n=e.n.trim();if(!n)return toast('Falta el nombre');if(cats().some((c,j)=>c.n==n&&j!=e.x))return toast('Ya existe esa categoría');
+ const srv={nombre:n,icono:e.ic,color:e.c},loc={n,i:e.ic,c:e.c};
+ if(e.x>=0){const o=cats()[e.x],old=o.n;mut('categorias','upd',srv,o.id,loc);if(old!=n){S.ing.forEach(r=>{if(r.categoria==old)r.categoria=n});mut('ingresos','ren',{o:old,n},0)}}
+ else mut('categorias','ins',srv,newId(),loc);S.ce=null;render()}
+function delCat(){const o=cats()[S.ce.x];if(S.ing.some(r=>r.categoria==o.n))return toast('Tiene ingresos: no se puede borrar');mut('categorias','del',null,o.id);S.ce=null;render()}
 
+/* ---------- VARIACIONES: alineación por día, metas, captura rápida ---------- */
+const ks=t=>K(t.getFullYear(),t.getMonth(),t.getDate()),addD=(t,n)=>{const u=new Date(t);u.setDate(u.getDate()+n);return u};
+const al=(Y,m,d,ref)=>{const t=new Date(Y,m,d),x=ref.getDay()-t.getDay();t.setDate(t.getDate()+((((x+3)%7)+7)%7-3));return t};
+const cfgSave=()=>mut('config','ups',{user_id:S.uid,tc:S.tc,metas:S.mt});
+const setMeta=(v,k)=>{if(+v>0)S.mt[k]=+v;else delete S.mt[k];cfgSave();render()};
+const catsByUse=()=>{const c={},lim=ad(-90);S.ing.forEach(r=>{if(r.fecha>=lim)c[r.categoria]=(c[r.categoria]||0)+1});return[...cats()].sort((a,b)=>(c[b.n]||0)-(c[a.n]||0))};
+const lastIng=()=>S.ing.reduce((a,x)=>!a||x.id>a.id?x:a,null);
+const lastChip=()=>{const r=lastIng();return r?`<div class=cp style="padding:0 14px"><a class=chip onclick="repLast()">↻ Repetir último: ${esc(r.categoria)} · ${money(r.monto_orig??r.monto,r.moneda=='USD'?'USD':'NIO')}</a></div>`:''};
+function repLast(){const r=lastIng();if(!r)return;Object.assign(S.f,{cat:r.categoria,mon:r.moneda||'NIO',ex:String(r.monto_orig??r.monto),tc:S.tc});render()}
 /* ---------- INGRESOS POR CATEGORÍA (pastel) ---------- */
 const PAL=['#ff6a5e','#ff9a4d','#ffd23f','#3ecf8e','#4aa3ff','#8b7bff','#e86bd0','#2dd4bf','#a3e635','#f472b6','#94a3b8','#c084fc','#fb7185','#38bdf8'];
 function openE(){const t=new Date();S.e={p:'m',y:t.getFullYear(),m:t.getMonth(),d1:K(t.getFullYear(),t.getMonth(),1),d2:hoy()};render()}
@@ -228,9 +270,9 @@ function openCl(id){const c=id&&S.cli.find(x=>x.id==id);S.cl=c?{id:c.id,nombre:c
 function clsheet(){const e=S.cl;return`<div class=ov><div class=oh><a onclick="S.cl=null;render()">✕</a><b>${e.id?'Editar cliente':'Nuevo cliente'}</b>${e.id?`<a id=bd class=dn onclick=delCl()>Borrar</a>`:'<span></span>'}</div>
  <div style="padding:0 14px"><input placeholder="Nombre" value="${esc(e.nombre)}" oninput="S.cl.nombre=this.value"><input type=tel placeholder="WhatsApp (8 dígitos)" value="${esc(e.telefono)}" oninput="S.cl.telefono=this.value"><button style="margin-top:12px" onclick=saveCl()>Guardar</button></div></div>`}
 async function saveCl(){const e=S.cl,r={nombre:e.nombre.trim(),telefono:e.telefono.trim()||null};if(!r.nombre)return toast('Falta el nombre');
- const{error}=e.id?await sb.from('clientes').update(r).eq('id',e.id):await sb.from('clientes').insert(r);error?toast(error.message):(S.cl=null,cargar())}
+ e.id?mut('clientes','upd',r,e.id):mut('clientes','ins',r,newId());S.cl=null;render()}
 async function delCl(){const e=S.cl;if(!e.cf){e.cf=1;$('#bd').textContent=MV(e.id).length?'Se borran sus movimientos. ¿Seguro?':'¿Seguro? Toca otra vez';return}
- await sb.from('cartera_mov').delete().eq('cliente_id',e.id);await sb.from('clientes').delete().eq('id',e.id);S.cl=null;S.sel=null;cargar()}
+ mut('clientes','del',null,e.id);S.cl=null;S.sel=null;render()}
 /* deuda / abono */
 const waOn=f=>f.wa==null?f.tipo=='abono'&&!f.id:f.wa;
 const padH=sv=>`<div class=pad>${['7','8','9','<','4','5','6','+','1','2','3','-','.','0','00','ok'].map(k=>`<button class="k ${k=='ok'?'okb':'+-<'.includes(k)?'op':''}" onclick="${k=='ok'?sv:`key('${k}')`}">${k=='ok'?'✓':k=='<'?'⌫':k=='-'?'−':k}</button>`).join('')}</div>`;
@@ -252,8 +294,8 @@ async function saveM(){const f=S.m,v=ev(f.ex),d=f.tipo=='deuda',c=S.cli.find(x=>
  const row={cliente_id:f.cid,fecha:f.fecha,tipo:f.tipo,moneda:f.mon,monto:v,concepto:f.concepto.trim()||null,vence:d&&f.vence?f.vence:null};
  if(waOn(f)){const L=[...S.mov.filter(x=>x.id!=f.id),{...row,id:-1}];
   wa(c,`*TiTi Cell – ${d?'Deuda registrada':'Abono recibido'}*\nCliente: ${c.nombre}\nFecha: ${f.fecha}\n${row.concepto?'Concepto: '+row.concepto+'\n':''}${d?'Monto':'Abono'}: ${money(v,f.mon)}${row.vence?'\nVence: '+row.vence:''}\n*Saldo pendiente: ${balTxt(c.id,L)}*${d?'':'\n¡Gracias!'}`)}
- const{error}=f.id?await sb.from('cartera_mov').update(row).eq('id',f.id):await sb.from('cartera_mov').insert(row);error?toast(error.message):(S.m=null,cargar())}
-async function delM(){const f=S.m;if(!f.cf){f.cf=1;$('#bd').textContent='¿Seguro? Toca otra vez';return}await sb.from('cartera_mov').delete().eq('id',f.id);S.m=null;cargar()}
+ f.id?mut('cartera_mov','upd',row,f.id):mut('cartera_mov','ins',row,newId());S.m=null;render()}
+async function delM(){const f=S.m;if(!f.cf){f.cf=1;$('#bd').textContent='¿Seguro? Toca otra vez';return}mut('cartera_mov','del',null,f.id);S.m=null;render()}
 function estado(id){const c=S.cli.find(x=>x.id==id),mv=MV(id).sort((a,b)=>a.fecha<b.fecha?-1:1);
  wa(c,`*TiTi Cell – Estado de cuenta*\nCliente: ${c.nombre}\n\n${mv.map(x=>`${x.fecha} ${x.tipo=='deuda'?'Deuda':'Abono'}: ${money(x.monto,mo(x))}${x.concepto?' ('+x.concepto+')':''}`).join('\n')}\n\n*Saldo pendiente: ${balTxt(id)}*`)}
 
@@ -266,9 +308,9 @@ function mas(){const ys=[...new Set(S.ing.map(r=>r.fecha.slice(0,4)))].sort().re
  <div class=card><h2>Reportes (CSV)</h2><select id=ry>${ys.map(y=>`<option>${y}</option>`).join('')}</select><button class=s onclick=repIng()>Ingresos por categoría y mes</button><button class=s onclick=repCart()>Cartera: saldo por cliente</button></div>
  <div class=card><button class=s onclick="salir()">Cerrar sesión</button></div>`}
 const backup=()=>dw(`titicell-backup-${hoy()}.json`,JSON.stringify({ingresos:S.ing,clientes:S.cli,cartera_mov:S.mov,categorias:S.cats.map(c=>({id:c.id,nombre:c.n,icono:c.i,color:c.c})),tc:S.tc}),'application/json');
-async function restore(f){if(!f)return;const j=JSON.parse(await f.text());if(!ask('¿Restaurar? Se reemplazan los registros con el mismo ID.'))return;
+async function restore(f){if(!f)return;if(!navigator.onLine||Q().length)return toast('Para restaurar necesitas conexión y nada pendiente por sincronizar');const j=JSON.parse(await f.text());if(!ask('¿Restaurar? Se reemplazan los registros con el mismo ID.'))return;
  for(const t of['categorias','clientes','ingresos','cartera_mov'])for(let i=0;i<(j[t]||[]).length;i+=500){const{error}=await sb.from(t).upsert(j[t].slice(i,i+500));if(error)return toast(t+': '+error.message)}cargar()}
-async function imp(f){if(!f)return;try{await loadX()}catch(e){return toast(e.message)}const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+async function imp(f){if(!f)return;if(!navigator.onLine||Q().length)return toast('Para importar necesitas conexión y nada pendiente por sincronizar');try{await loadX()}catch(e){return toast(e.message)}const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
  const dt=v=>typeof v=='number'?new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10):String(v).slice(0,10);
  const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true}).slice(1).filter(r=>r[6]=='Ingreso'&&r[0]&&+r[5])
   .map(r=>({fecha:dt(r[0]),categoria:String(r[2]||'Sin categoría').trim(),monto:+r[5],nota:r[4]?String(r[4]):null,moneda:r[10]=='USD'?'USD':'NIO',monto_orig:+r[9],tc:r[10]=='USD'?+(r[5]/r[9]).toFixed(4):1,origen:'import'}));
@@ -283,5 +325,9 @@ function repIng(){const Y=ry.value,c={};S.ing.filter(r=>r.fecha.startsWith(Y)).f
 function repCart(){dw(`cartera-${hoy()}.csv`,csv([['Cliente','Teléfono','Moneda','Deudas','Abonos','Saldo'],...S.cli.flatMap(c=>['NIO','USD'].map(m=>{const mv=MV(c.id).filter(x=>mo(x)==m),f=t=>mv.filter(x=>x.tipo==t).reduce((s,x)=>s+ +x.monto,0);return[c.nombre,c.telefono||'',m,f('deuda'),f('abono'),bal(c.id,m)]}).filter(r=>r[3]||r[4]))]))}
 document.addEventListener('keydown',e=>{const f=S.f||S.m;if(!f||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;const k=e.key;
  if(/^[0-9.+-]$/.test(k))key(k);else if(k=='Backspace')key('<');else if(k=='Enter')S.f?saveIng():saveM();else if(k=='Escape'){S.f=null;S.m=null;render()}});
-init();
+addEventListener('online',()=>{sync();Q().length?flush():cargar(true)});addEventListener('offline',sync);
+let lastR=Date.now();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastR>20000){lastR=Date.now();Q().length?flush():cargar(true)}});
+setInterval(()=>{if(Q().length)flush()},30000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+sync();init();
 </script></body></html>
