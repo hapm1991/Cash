@@ -70,7 +70,7 @@ const money=(n,m)=>(m=='USD'?'US$ ':'C$ ')+(+n).toLocaleString('en-US',{minimumF
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hoy=()=>{const t=new Date();return K(t.getFullYear(),t.getMonth(),t.getDate())};
-const S={tab:'tend',ing:[],cli:[],mov:[],sel:null,g:null,tc:36.5,cats:[],uid:null,sig:null,al:true,mt:{},mcat:'',f:null,ce:null,m:null,cl:null,e:null};
+const S={tab:'tend',ing:[],cli:[],mov:[],sel:null,g:null,tc:36.5,cats:[],uid:null,sig:null,al:true,mt:{},mcat:'',im:null,f:null,ce:null,m:null,cl:null,e:null};
 const dlt=(a,b)=>{if(!b)return'';const v=(a/b-1)*100;return`<span class="${v>=0?'up':'dn'}">${v>=0?'▲':'▼'} ${Math.abs(v).toFixed(1)}%</span>`};
 const dw=(n,t,ty)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:ty||'text/csv'}));a.download=n;a.click()};
 
@@ -173,12 +173,17 @@ function tend(){
 /* ---------- INGRESOS ---------- */
 const cats=()=>S.cats,catOf=n=>cats().find(c=>c.n==n)||{n,i:'📦',c:'#5b6475'};
 const tile=(c,s)=>`<span class=ic style="background:${c.c}33;width:${s}px;height:${s}px;font-size:${Math.round(s*.55)}px">${c.i}</span>`;
+const DS=['dom','lun','mar','mié','jue','vie','sáb'];
+function stepI(n){const hy=hoy(),ym=S.im||hy.slice(0,7);let y=+ym.slice(0,4),m=+ym.slice(5,7)-1+n;if(m<0){m=11;y--}if(m>11){m=0;y++}const k=y+'-'+p2(m+1);if(k>hy.slice(0,7))return;S.im=k==hy.slice(0,7)?null:k;render()}
 function ing(){
  const hy=hoy(),tH=S.ing.filter(r=>r.fecha==hy).reduce((s,r)=>s+ +r.monto,0),tM=S.ing.filter(r=>r.fecha.slice(0,7)==hy.slice(0,7)&&r.fecha<=hy).reduce((s,r)=>s+ +r.monto,0);
- const rec=[...S.ing].sort((a,b)=>a.fecha<b.fecha?1:a.fecha>b.fecha?-1:b.id-a.id).slice(0,60);let last='';
+ const ym=S.im||hy.slice(0,7),Y=+ym.slice(0,4),M=+ym.slice(5,7)-1,by={};
+ const rec=S.ing.filter(r=>r.fecha.slice(0,7)==ym).sort((a,b)=>a.fecha<b.fecha?1:a.fecha>b.fecha?-1:b.id-a.id);
+ rec.forEach(r=>by[r.fecha]=(by[r.fecha]||0)+ +r.monto);const tot=rec.reduce((s,r)=>s+ +r.monto,0);let last='';
  return`<div class="card row2"><div><div class=m>Hoy</div><div class=big style="font-size:21px">${fmt(tH)}</div></div><div><div class=m>${MES[+hy.slice(5,7)-1]} al día</div><div class=big style="font-size:21px">${fmt(tM)}</div></div></div>
- <div class=card><h2>Movimientos</h2><div class=m>Toca uno para editarlo o borrarlo</div>${rec.map(r=>{const h=r.fecha!=last?(last=r.fecha,`<div class="m dh">${r.fecha}</div>`):'',c=catOf(r.categoria),u=r.moneda=='USD';
- return h+`<div class=r onclick="openF(${r.id})"><span class=rw>${tile(c,34)}<span>${esc(r.categoria)}<br><small class=m>${esc(r.nota)}</small></span></span><span style="text-align:right">${money(u?r.monto_orig:r.monto,u?'USD':'NIO')}${u?`<br><small class=m>≈ ${fmt(r.monto)}</small>`:''}</span></div>`}).join('')}</div>
+ <div class=card><div class=rw style="justify-content:space-between;margin-bottom:6px"><a onclick="stepI(-1)" style="font-size:26px;padding:0 14px">‹</a><div style="text-align:center;cursor:pointer" onclick="S.im=null;render()"><b>${MES[M]} ${Y}</b><div class=m>${rec.length} movimientos · ${fmt(tot)}</div></div><a onclick="stepI(1)" style="font-size:26px;padding:0 14px;${ym>=hy.slice(0,7)?'opacity:.25':''}">›</a></div>
+ <div class=m>Toca uno para editarlo o borrarlo</div>${rec.map(r=>{const h=r.fecha!=last?(last=r.fecha,`<div class="m dh rw" style="justify-content:space-between"><span>${DS[new Date(r.fecha+'T12:00:00').getDay()]} ${+r.fecha.slice(8)} ${MES[+r.fecha.slice(5,7)-1]}</span><b>${fmt(by[r.fecha])}</b></div>`):'',c=catOf(r.categoria),u=r.moneda=='USD';
+ return h+`<div class=r onclick="openF(${r.id})"><span class=rw>${tile(c,34)}<span>${esc(r.categoria)}<br><small class=m>${esc(r.nota)}</small></span></span><span style="text-align:right">${money(u?r.monto_orig:r.monto,u?'USD':'NIO')}${u?`<br><small class=m>≈ ${fmt(r.monto)}</small>`:''}</span></div>`}).join('')||'<div class=m style="padding:14px 0">Sin movimientos en este mes</div>'}</div>
  <button class=fab onclick=openF()>＋</button>`}
 const ev=s=>+((s.match(/[+-]?[\d.]+/g)||[]).reduce((a,x)=>a+ +x,0)).toFixed(2);
 function openF(id){const r=id?S.ing.find(x=>x.id==id):null;
