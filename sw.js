@@ -1,5 +1,5 @@
 // TiTi Cell · guarda la app en el equipo para abrirla sin conexión. Los datos NO pasan por aquí.
-const C='titi-v1',PRE=['./','index.html','icon-180.png','https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'];
+const C='titi-v2',PRE=['./','index.html','manifest.json','icon-180.png','icon-192.png','https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(PRE.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 const red=r=>new Promise((ok,no)=>{const t=setTimeout(no,3500);fetch(r).then(x=>{clearTimeout(t);ok(x)},e=>{clearTimeout(t);no(e)})});
